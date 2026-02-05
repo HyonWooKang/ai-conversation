@@ -11,7 +11,31 @@ export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [userId, setUserId] = useState<string>('');
+  const [conversationId, setConversationId] = useState<string>('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // 사용자 초기화 (첫 로드 시)
+  useEffect(() => {
+    const initUser = async () => {
+      // 테스트용 사용자 생성/조회
+      const response = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          email: 'test@example.com',
+          name: '테스트 사용자'
+        }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setUserId(data.user.id);
+      }
+    };
+    
+    initUser();
+  }, []);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -37,7 +61,11 @@ export default function Home() {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userMessage }),
+        body: JSON.stringify({ 
+          message: userMessage,
+          userId,
+          conversationId: conversationId || undefined,
+        }),
       });
 
       if (!response.ok) {
@@ -45,6 +73,11 @@ export default function Home() {
       }
 
       const data = await response.json();
+      
+      // 대화 ID 저장 (첫 메시지인 경우)
+      if (data.conversationId && !conversationId) {
+        setConversationId(data.conversationId);
+      }
       
       // AI 응답 추가
       setMessages(prev => [...prev, { role: 'assistant', content: data.response }]);
@@ -59,11 +92,24 @@ export default function Home() {
     }
   };
 
+  const handleNewChat = () => {
+    setMessages([]);
+    setConversationId('');
+  };
+
   return (
     <div className="flex h-screen flex-col bg-gray-50">
       {/* 헤더 */}
-      <header className="bg-white border-b border-gray-200 px-6 py-4">
+      <header className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
         <h1 className="text-2xl font-bold text-gray-800">AI 대화</h1>
+        {messages.length > 0 && (
+          <button
+            onClick={handleNewChat}
+            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+          >
+            새 대화
+          </button>
+        )}
       </header>
 
       {/* 메시지 영역 */}
